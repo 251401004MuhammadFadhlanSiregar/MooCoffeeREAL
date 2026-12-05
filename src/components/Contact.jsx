@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { supabase } from "../lib/supabase";
 
 export default function Contact() {
   const [formData, setFormData] = useState({
@@ -8,13 +9,14 @@ export default function Contact() {
   });
   const [errorMsg, setErrorMsg] = useState("");
   const [successMsg, setSuccessMsg] = useState("");
+  const [isSubmitting, setIsSubmitting] = useState(false);
 
   const handleChange = (e) => {
     const { name, value } = e.target;
     setFormData((prev) => ({ ...prev, [name]: value }));
   };
 
-  const handleSubmit = (e) => {
+  const handleSubmit = async (e) => {
     e.preventDefault();
     setErrorMsg("");
     setSuccessMsg("");
@@ -34,8 +36,29 @@ export default function Contact() {
       return;
     }
 
-    setSuccessMsg("Terima kasih! Pesanmu berhasil dikirim ke ruang kita.");
-    setFormData({ nama: "", email: "", pesan: "" });
+    if (!supabase) {
+      setErrorMsg("Supabase belum dikonfigurasi. Silakan atur URL dan anon key terlebih dahulu.");
+      return;
+    }
+
+    setIsSubmitting(true);
+    try {
+      const { error } = await supabase.from("contact_messages").insert({
+        name: trimmedNama,
+        email: trimmedEmail,
+        message: trimmedPesan,
+      });
+
+      if (error) throw error;
+
+      setSuccessMsg("Terima kasih! Pesanmu berhasil dikirim ke ruang kita.");
+      setFormData({ nama: "", email: "", pesan: "" });
+    } catch (error) {
+      console.error("Gagal mengirim pesan:", error);
+      setErrorMsg("Pesan gagal dikirim. Silakan periksa koneksi dan konfigurasi Supabase.");
+    } finally {
+      setIsSubmitting(false);
+    }
   };
 
   return (
@@ -108,9 +131,10 @@ export default function Contact() {
 
           <button
             type="submit"
+            disabled={isSubmitting}
             className="inline-flex w-full transform cursor-pointer items-center justify-center gap-3 rounded-lg bg-[#513722] px-8 py-3.5 text-sm font-medium text-[#FFFDF8] shadow-md transition hover:-translate-y-0.5 hover:bg-[#3D2817] sm:w-auto"
           >
-            Kirim Pesan <span aria-hidden="true">→</span>
+            {isSubmitting ? "Mengirim..." : "Kirim Pesan"} <span aria-hidden="true">→</span>
           </button>
         </form>
       </div>
